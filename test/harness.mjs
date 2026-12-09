@@ -5,7 +5,13 @@ import vm from 'node:vm';
 
 const SRC = readFileSync(fileURLToPath(new URL('../js/audio/reverb-processor.js', import.meta.url)), 'utf8');
 
-export function loadProcessor(fs = 48000, params = {}) {
+/** Deterministischer Zufall (LCG), damit Läufe exakt vergleichbar sind. */
+function seededRandom(seed) {
+  let s = seed >>> 0;
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+}
+
+export function loadProcessor(fs = 48000, params = {}, seed = 1) {
   let Ctor = null;
   const messages = [];
   class AudioWorkletProcessor {
@@ -17,7 +23,7 @@ export function loadProcessor(fs = 48000, params = {}) {
     sampleRate: fs,
     AudioWorkletProcessor,
     registerProcessor: (name, C) => { Ctor = C; },
-    Math, Float32Array, Float64Array, Int32Array, Number, Object, Array,
+    Math: Object.assign(Object.create(Math), { random: seededRandom(seed) }), Float32Array, Float64Array, Int32Array, Number, Object, Array,
   });
   vm.runInContext(SRC, ctx);
   const proc = new Ctor({ processorOptions: { params } });

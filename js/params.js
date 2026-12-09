@@ -33,7 +33,7 @@ export const MODES = [
   {
     id: 'dream',
     name: 'DREAM',
-    desc: 'Latch-Pad: hält, bis du neu anschlägst',
+    desc: 'Weiches, langes Pad mit Vibrato in der Fahne',
     x: { label: 'VIBRATO', long: 'Vibrato-Tiefe auf der Fahne', fmt: (v) => fmtPct(v) },
     y: { label: 'VIB RATE', long: 'Vibrato-Geschwindigkeit', fmt: (v) => `${expMap(0.5, 9)(v).toFixed(1)} Hz` },
   },
@@ -94,7 +94,7 @@ export const PARAMS = {
   diffusion: { label: 'DIFFUSION', long: 'Dichte der frühen Reflexionen', def: 0.8, map: (v) => v, fmt: fmtPct },
   duck: { label: 'DUCK', long: 'Hall weicht zurück, solange du spielst', def: 0, map: (v) => v, fmt: fmtPct },
   lofi: { label: 'LO-FI', long: 'Bandbreite, Sättigung, Wow & Flutter', def: 0, map: (v) => v, fmt: fmtPct },
-  sens: { label: 'TRIGGER', long: 'Anschlagempfindlichkeit für Rise und Dream', def: 0.55, map: (v) => v, fmt: fmtPct },
+  sens: { label: 'TRIGGER', long: 'Anschlagempfindlichkeit für den Rise-Swell', def: 0.55, map: (v) => v, fmt: fmtPct },
   inGain: { label: 'INPUT', long: 'Eingangspegel', def: 0.5, map: (v) => Math.pow(10, lin(-24, 24)(v) / 20), fmt: (v) => fmtDb(lin(-24, 24)(v)) },
   outGain: { label: 'OUTPUT', long: 'Ausgangspegel', def: 2 / 3, map: (v) => Math.pow(10, lin(-24, 12)(v) / 20), fmt: (v) => fmtDb(lin(-24, 12)(v)) },
 };

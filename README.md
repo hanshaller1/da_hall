@@ -55,7 +55,7 @@ das Deployment wird mit einem Hinweis übersprungen.
 |---|---|---|---|
 | **Dark** | Dunkler Hall mit Sub-Oktave | Pegel der tiefen Oktave | Intervall (−5, −7, −12, −24 HT) |
 | **Rise** | Hall schwillt nach jedem Anschlag an (Auto-Swell) | Anschwellzeit 50 ms–4 s | Wie stark das Direktsignal mitschwillt |
-| **Dream** | Latch-Pad: hält, bis du neu anschlägst, dann übernimmt das neue Pad | Vibrato-Tiefe | Vibrato-Rate 0,5–9 Hz |
+| **Dream** | Weiches, langes Pad (Decay × 1,5) mit Vibrato in der Fahne. Zum Festhalten: Sustain | Vibrato-Tiefe | Vibrato-Rate 0,5–9 Hz |
 | **Rain** | Diffuse Ping-Pong-Delays tropfen in den Hall | Delay-Zeit 40 ms–1,2 s (Tap-Tempo) | Wiederholungen |
 | **Light** | Shimmer: Pitch-Rückkopplung in der Fahne | Shimmer-Anteil | Intervall (+5, +7, +12, +19, +24 HT) |
 
@@ -63,7 +63,7 @@ das Deployment wird mit einem Hinweis übersprungen.
 
 - **Raum:** Pre-Delay (0–500 ms), Size (35–160 %), Diffusion, Damping (HF-Decay-Verhältnis)
 - **Klang:** Mod Rate, Low Cut (20–800 Hz), Lo-Fi (Bandbreite, Sättigung, Wow & Flutter)
-- **Dynamik:** Duck (Hall weicht zurück, solange du spielst), Trigger (Anschlagempfindlichkeit für Rise und Dream)
+- **Dynamik:** Duck (Hall weicht zurück, solange du spielst), Trigger (Anschlagempfindlichkeit für den Rise-Swell)
 - **Pegel:** Input und Output (±24 dB / +12 dB)
 - **Eingang:** Stereo, Mono L, Mono R oder Summe. Wichtig bei Audio-Interfaces mit Gitarre auf Kanal 1.
 - **Trails**, **Kill Dry** (für Parallel-Effektwege), **Hall leeren**
@@ -111,7 +111,7 @@ Die gesamte Signalverarbeitung steckt in `js/audio/reverb-processor.js` (AudioWo
 ```
 Input ─┬─► Dry (Rise: 3 ms Lookahead + Swell)
        └─► Send ─► Dark: Sub-Oktave ─► Rain: diffundierendes Ping-Pong-Delay
-                 ─► Light: Shimmer-Feedback ─► Dream: Latch-Delay
+                 ─► Light: Shimmer-Feedback
                  ─► Pre-Delay ─► Stretch (24 Taps + 2 modulierte Allpässe)
                  ─► Eingangs-Diffusion (4 Allpässe/Kanal)
                  ─► 16-Kanal-Feedback-Delay-Network
@@ -134,7 +134,7 @@ npm test
 
 Die Tests laden den Worklet-Prozessor in Node (mit simulierten Worklet-Globals) und prüfen unter anderem RT60-Genauigkeit,
 Stabilität aller Modi bei Extremwerten, Shimmer-Runaway, Sustain, Bypass/Trails, Kill Dry, Eingangsrouting,
-Rise-Swell, Dream-Latch und verschiedene Abtastraten.
+Rise-Swell, „kein Einbruch der Fahne bei neuem Anschlag“ (alle Modi) und verschiedene Abtastraten.
 
 ## Projektstruktur
 

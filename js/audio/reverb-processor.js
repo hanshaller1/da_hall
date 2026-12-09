@@ -5,7 +5,7 @@
  * Signalfluss (pro Kanal):
  *   Input ─┬─► Dry (Rise: 3 ms Lookahead + Swell)
  *          └─► Send ─► [Dark: Sub-Oktave] ─► [Rain: Ping-Pong-Delay]
- *                    ─► [Light: Shimmer-Feedback] ─► [Dream: Latch-Delay]
+ *                    ─► [Light: Shimmer-Feedback]
  *                    ─► Pre-Delay ─► Stretch (Bloom) ─► Diffusion
  *                    ─► 16-Kanal-FDN (moduliert, frequenzabhängiges Decay)
  *                    ─► Vibrato/Wow ─► Lo-Fi ─► Filter ─► Ducking ─► Width ─► Mix
@@ -22,7 +22,6 @@ const MAX_SIZE = 1.6;
 const CHUNK = 32; // Koeffizienten-Update-Raster (Samples)
 const STRETCH_TAPS = 24;
 const STRETCH_MAX = 3.0; // s
-const LATCH_SEC = 0.15; // Dream: Clear-Zeit vor dem neuen Pad
 const LOOKAHEAD_SEC = 0.003; // Rise: Lookahead, damit der Anschlag nicht durchrutscht
 const DIFF_MS_L = [3.21, 2.43, 8.59, 6.28];
 const DIFF_MS_R = [3.53, 2.17, 7.93, 6.71];
@@ -32,8 +31,8 @@ const WETMOD_BASE_SEC = 0.009;
 
 // Indizes der pro Sample geglätteten Größen
 const S_IN = 0, S_OUT = 1, S_DRY = 2, S_WET = 3, S_SEND = 4, S_BP = 5, S_FZ = 6,
-  S_OCT = 7, S_RAIN = 8, S_SHIM = 9, S_RISE = 10, S_LATCH = 11, S_PRE = 12,
-  S_RAINT = 13, S_RAINFB = 14, S_VIB = 15, S_WOW = 16, S_DRYSWELL = 17, S_COUNT = 18;
+  S_OCT = 7, S_RAIN = 8, S_SHIM = 9, S_RISE = 10, S_PRE = 11,
+  S_RAINT = 12, S_RAINFB = 13, S_VIB = 14, S_WOW = 15, S_DRYSWELL = 16, S_COUNT = 17;
 
 const DEFAULTS = {
   decay: 6, mix: 0.45, filter: -0.15, depth: 0.35, mode: 2, stretch: 0.2,
@@ -192,8 +191,6 @@ class DaHallProcessor extends AudioWorkletProcessor {
     // ---- Eingangsstufe ----
     this.look = [new Delay(LOOKAHEAD_SEC * fs + 4), new Delay(LOOKAHEAD_SEC * fs + 4)];
     this.lookLen = Math.round(LOOKAHEAD_SEC * fs);
-    this.latch = [new Delay(LATCH_SEC * fs + 4), new Delay(LATCH_SEC * fs + 4)];
-    this.latchLen = Math.round(LATCH_SEC * fs);
     this.pre = [new Delay(0.55 * fs), new Delay(0.55 * fs)];
     this.str = [new Delay(STRETCH_MAX * 1.08 * fs + 8), new Delay(STRETCH_MAX * 1.08 * fs + 8)];
     this.tapL = new Int32Array(STRETCH_TAPS);
@@ -247,7 +244,6 @@ class DaHallProcessor extends AudioWorkletProcessor {
     this.envS = 0;
     this.holdoff = 0;
     this.swellPos = 1;
-    this.latchTimer = 0;
     this.duckEnv = 0;
     this.duckG = 1;
     this.onsetFlag = false;
@@ -305,7 +301,6 @@ class DaHallProcessor extends AudioWorkletProcessor {
     tv[S_RAIN] = m === MODE_RAIN ? 1 : 0;
     tv[S_SHIM] = m === MODE_LIGHT ? 0.62 * Math.pow(p.shimmer, 1.15) : 0;
     tv[S_RISE] = m === MODE_RISE ? 1 : 0;
-    tv[S_LATCH] = m === MODE_DREAM ? 1 : 0;
     tv[S_PRE] = Math.max(1, p.predelay * fs);
     tv[S_RAINT] = Math.max(2, p.rainTime * fs);
     tv[S_RAINFB] = m === MODE_RAIN ? Math.min(0.93, p.rainFb) : 0;
@@ -332,7 +327,7 @@ class DaHallProcessor extends AudioWorkletProcessor {
     this.lp.fill(0);
     this.dcx.fill(0);
     this.dcy.fill(0);
-    for (const d of [...this.look, ...this.latch, ...this.pre, ...this.str, ...this.rain, ...this.wetMod]) d.clear();
+    for (const d of [...this.look, ...this.pre, ...this.str, ...this.rain, ...this.wetMod]) d.clear();
     for (const ch of [...this.bloom, ...this.diff]) for (const a of ch) a.clear();
     for (const a of this.rainAp) a.clear();
     this.oct.clear();
@@ -348,16 +343,9 @@ class DaHallProcessor extends AudioWorkletProcessor {
     const p = this.p, fs = this.fs, sv = this.sv;
     const fz = sv[S_FZ];
 
-    // Decay (log-Domäne geglättet), Dream-Latch-Clear
-    let T = p.decay * (this.mode === MODE_DREAM ? 1.5 : 1);
-    let kT = 1 - Math.exp(-len / (0.04 * fs));
-    if (this.latchTimer > 0) {
-      this.latchTimer -= len;
-      T = 0.08;
-      kT = 1 - Math.exp(-len / (0.006 * fs));
-    } else if (this.logT < Math.log(T) - 0.05) {
-      kT = 1 - Math.exp(-len / (0.02 * fs));
-    }
+    // Decay (log-Domäne geglättet); Dream klingt 1,5× länger
+    const T = p.decay * (this.mode === MODE_DREAM ? 1.5 : 1);
+    const kT = 1 - Math.exp(-len / ((this.logT < Math.log(T) - 0.05 ? 0.02 : 0.04) * fs));
     this.logT += (Math.log(Math.max(0.05, T)) - this.logT) * kT;
     const T60 = Math.exp(this.logT);
     // sanfte Pegelkompensation: lange Fahnen sollen nicht übermäßig lauter werden
@@ -469,7 +457,7 @@ class DaHallProcessor extends AudioWorkletProcessor {
     const fs = this.fs, sv = this.sv, tv = this.tv, sk = this.sk;
     const lines = this.lines, f = this.f, g = this.g, gb = this.gb, b = this.b;
     const lp = this.lp, dcx = this.dcx, dcy = this.dcy, cL = this.cL, cR = this.cR, hL = this.hL, hR = this.hR;
-    const [lookL, lookR] = this.look, [latL, latR] = this.latch, [preL, preR] = this.pre, [strL, strR] = this.str;
+    const [lookL, lookR] = this.look, [preL, preR] = this.pre, [strL, strR] = this.str;
     const [rainLd, rainRd] = this.rain, [wmL, wmR] = this.wetMod;
     const [diffL, diffR] = this.diff, [blL, blR] = this.bloom;
     const tapL = this.tapL, tapR = this.tapR, tapW = this.tapW;
@@ -517,17 +505,14 @@ class DaHallProcessor extends AudioWorkletProcessor {
         if (axr > this.pk[1]) this.pk[1] = axr;
         const am = axl > axr ? axl : axr;
 
-        // ---- Onset-Erkennung (Rise / Dream) ----
+        // ---- Onset-Erkennung (Rise-Swell, Anzeige) ----
         this.envF += (am > this.envF ? kFa : kFr) * (am - this.envF);
         this.envS += kS * (this.envF - this.envS);
         if (this.holdoff > 0) this.holdoff--;
         else if (this.envF > this.onThr && this.envF > this.envS * this.onRatio) {
           this.holdoff = (0.09 * fs) | 0;
           this.onsetFlag = true;
-          if (sv[S_BP] < 0.5) {
-            if (this.mode === MODE_RISE) this.swellPos = 0;
-            if (this.mode === MODE_DREAM && sv[S_FZ] < 0.5) this.latchTimer = this.latchLen;
-          }
+          if (this.mode === MODE_RISE && sv[S_BP] < 0.5) this.swellPos = 0;
         }
         // Ducking-Hüllkurve
         this.duckEnv = am > this.duckEnv ? this.duckEnv + (am - this.duckEnv) * kDa : this.duckEnv * kDr;
@@ -593,13 +578,6 @@ class DaHallProcessor extends AudioWorkletProcessor {
             sL += sh;
             sR -= sh;
           }
-
-          // ---- Dream: Latch-Delay (neues Pad nach dem Clear) ----
-          latL.push(sL);
-          latR.push(sR);
-          const la = sv[S_LATCH];
-          sL += (latL.tap(this.latchLen) - sL) * la;
-          sR += (latR.tap(this.latchLen) - sR) * la;
 
           // ---- Send-Gain (Bypass / Sustain) ----
           const sg = sv[S_SEND] * (1 - sv[S_FZ]);
@@ -772,7 +750,7 @@ class DaHallProcessor extends AudioWorkletProcessor {
         type: 'meter',
         inL: this.pk[0], inR: this.pk[1], outL: this.pk[2], outR: this.pk[3],
         tank: Math.sqrt(this.tankMs), onset: this.onsetFlag, freeze: sv[S_FZ], duck: this.duckG,
-        swell: this.swellPos < 1 ? this.swellPos : 1, latch: this.latchTimer > 0,
+        swell: this.swellPos < 1 ? this.swellPos : 1,
       });
       this.pk.fill(0);
       this.onsetFlag = false;

@@ -6,7 +6,7 @@ export class Display {
     this.ctx2d = canvas.getContext('2d');
     this.mode = { name: '', desc: '' };
     this.readout = null; // { label, value, until }
-    this.status = { bypass: false, sustain: false, latch: false, swell: 1, onsetAt: 0, playing: false, live: false };
+    this.status = { bypass: false, sustain: false, swell: 1, onsetAt: 0, playing: false, live: false };
     this.meter = { inL: 0, inR: 0, outL: 0, outR: 0 };
     this.hold = { inL: 0, inR: 0, outL: 0, outR: 0 };
     this.analyser = null;
@@ -55,7 +55,6 @@ export class Display {
       this.meter[k] = Math.max(m[k], this.meter[k] * 0.6);
       this.hold[k] = Math.max(m[k], this.hold[k] * 0.97);
     }
-    this.status.latch = m.latch;
     this.status.swell = m.swell;
     if (m.onset) this.status.onsetAt = performance.now();
   }
@@ -193,7 +192,6 @@ export class Display {
     const chips = [];
     if (this.status.bypass) chips.push('BYPASS');
     if (this.status.sustain) chips.push('SUSTAIN ∞');
-    if (this.status.latch) chips.push('LATCH');
     if (this.status.swell < 1) chips.push(`SWELL ${Math.round(this.status.swell * 100)}%`);
     if (this.status.live) chips.push('LIVE');
     g.font = `600 10px ${this.font}`;

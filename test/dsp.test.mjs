@@ -117,25 +117,35 @@ test('Rise: Swell lässt das Reverb nach einem Anschlag anschwellen', () => {
   assert.ok(later > first * 2, `kein Anschwellen: ${db(first).toFixed(1)} → ${db(later).toFixed(1)} dB`);
 });
 
-test('Dream: neuer Anschlag ersetzt das gehaltene Pad (Latch)', () => {
-  const h = loadProcessor(FS, { ...WET_ONLY, mode: 2, decay: 12, vibDepth: 0, sens: 0.6 });
-  const tone = (f, len) => {
+test('Neuer Anschlag lässt die Fahne in keinem Modus einbrechen', () => {
+  const pluck = (f, len) => {
     const a = new Float32Array(len);
-    for (let i = 0; i < len; i++) a[i] = (i < 64 ? 0.9 : 0.3) * Math.exp(-i / (FS * 0.4)) * Math.sin((2 * Math.PI * f * i) / FS);
+    for (let i = 0; i < len; i++) a[i] = (i < 96 ? 0.8 : 0.5) * Math.exp(-i / (FS * 0.6)) * Math.sin((2 * Math.PI * f * i) / FS);
     return a;
   };
-  h.run(tone(330, FS));
-  h.run(new Float32Array(FS)); // Pad hält
-  const [held] = h.run(new Float32Array(FS / 4));
-  const heldLvl = rms(held);
-  assert.ok(heldLvl > 1e-3, 'Pad hält nicht');
-  // kurzer Klick löst Latch aus → altes Pad wird geleert, bevor das neue kommt
-  const click = new Float32Array(FS / 2);
-  click[0] = 0.9;
-  click[1] = -0.9;
-  const [after] = h.run(click);
-  const dip = rms(after, Math.round(FS * 0.1), Math.round(FS * 0.14));
-  assert.ok(dip < heldLvl * 0.3, `Latch leert das Pad nicht (${db(heldLvl).toFixed(1)} → ${db(dip).toFixed(1)} dB)`);
+  const params = (mode) => ({ ...WET_ONLY, mode, decay: 12, stretch: 0.35, predelay: 0.04, duck: 0, sens: 0.55 });
+  // gleicher Prozessor-Zustand, einmal mit und einmal ohne neue Note
+  const tail = (mode, second) => {
+    const h = loadProcessor(FS, params(mode), 7);
+    h.run(pluck(220, FS * 2));
+    h.run(new Float32Array(FS));
+    const n0 = h.messages.length;
+    const [L, R] = h.run(second ? pluck(330, Math.round(FS * 0.8)) : new Float32Array(Math.round(FS * 0.8)));
+    const onset = h.messages.slice(n0).some((m) => m.onset);
+    return { L, R, onset };
+  };
+  const names = ['Dark', 'Rise', 'Dream', 'Rain', 'Light'];
+  for (let mode = 0; mode < 5; mode++) {
+    const ref = tail(mode, false), hit = tail(mode, true);
+    assert.ok(hit.onset, `${names[mode]}: Anschlag wurde nicht erkannt`);
+    for (let w = 0; w < 8; w++) {
+      const a = Math.round(FS * w * 0.1), b = Math.round(FS * (w + 1) * 0.1);
+      const before = Math.hypot(rms(ref.L, a, b), rms(ref.R, a, b));
+      const after = Math.hypot(rms(hit.L, a, b), rms(hit.R, a, b));
+      const d = db(after) - db(before);
+      assert.ok(d > -1, `${names[mode]}: Fahne fällt ${w * 100}–${(w + 1) * 100} ms nach dem Anschlag um ${d.toFixed(1)} dB`);
+    }
+  }
 });
 
 test('Clear-Nachricht leert den Hall sofort', () => {
