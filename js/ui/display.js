@@ -23,12 +23,18 @@ export class Display {
     this.font = css.getPropertyValue('--font-mono').trim() || 'monospace';
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.resize();
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
     const loop = () => {
       this.draw();
-      requestAnimationFrame(loop);
+      this.frame = requestAnimationFrame(loop);
     };
-    requestAnimationFrame(loop);
+    this.frame = requestAnimationFrame(loop);
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
   }
 
   resize() {
@@ -43,7 +49,13 @@ export class Display {
 
   setAnalyser(a) {
     this.analyser = a;
-    this.spec = new Float32Array(a.frequencyBinCount);
+    this.spec = a ? new Float32Array(a.frequencyBinCount) : null;
+    if (!a) {
+      this.smooth = null;
+      this.status.swell = 1;
+      this.status.latch = false;
+      for (const key of Object.keys(this.meter)) this.meter[key] = this.hold[key] = 0;
+    }
   }
 
   showValue(label, value) {

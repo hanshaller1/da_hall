@@ -1,4 +1,4 @@
-/* Layout: ein schwarzes Pedal als Bühne in der Mitte, darunter Quelle/Presets und die „Rückseite“ mit erweiterten Reglern.
+/* Layout: ein schwarzes Pedal als Bühne in der Mitte, darunter Quelle und die „Rückseite“ mit erweiterten Reglern.
    Bewusst eine einzige dunkle Optik (Pedalgehäuse „Black“), unabhängig vom Systemthema. */
 :root {
   color-scheme: dark;
@@ -384,8 +384,7 @@ main { display: grid; gap: 22px; min-width: 0; }
 .np-sub { font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--print-dim); }
 
 /* ---------------- Panels ---------------- */
-.panels { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 22px; align-items: start; }
-.panel, .backpanel, .manual {
+.panel, .backpanel {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -466,19 +465,32 @@ select, input[type='text'] {
 .check input { accent-color: var(--led); width: 16px; height: 16px; }
 
 /* Presets */
-.preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.preset-btn {
-  display: grid; gap: 1px; text-align: left;
-  border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; padding: 8px 11px; cursor: pointer;
+.top-tools, .preset-bar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.top-tools { flex-wrap: wrap; column-gap: 14px; }
+.preset-bar select {
+  max-width: min(220px, 52vw);
   min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  font-size: 13px;
 }
-.preset-btn:hover { border-color: var(--print-dim); }
-.preset-btn.is-on { border-color: var(--led); }
-.pb-mode { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.08em; color: var(--led); }
-.pb-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.user-presets .note { grid-column: 1 / -1; }
-.user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.preset-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: 85vh;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--print);
+}
+.preset-dialog[open] { display: grid; gap: 12px; }
+.preset-dialog::backdrop { background: rgb(0 0 0 / 66%); }
+.user-presets { display: grid; gap: 6px; }
+.user-presets:empty { display: none; }
+.user-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; overflow-wrap: anywhere; }
 .icon-btn {
   border: 1px solid var(--line); background: var(--panel-2); border-radius: 9px; width: 34px;
   cursor: pointer; font-size: 18px; color: var(--print-dim);
@@ -504,33 +516,12 @@ select, input[type='text'] {
 .adv-knobs .knob-wrap { width: 76px; }
 .adv-switches { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 22px; }
 
-/* ---------------- Anleitung ---------------- */
-.manual-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-.manual-modes { display: grid; gap: 12px; align-content: start; }
-.mm { display: grid; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.mm:last-child { border-bottom: 0; padding-bottom: 0; }
-.mm-head { display: flex; align-items: center; gap: 10px; }
-.mm-name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; color: var(--led); letter-spacing: 0.06em; }
-.mm-desc, .mm-xy { margin: 0; font-size: 14px; }
-.mm-xy { color: var(--print-dim); font-size: 13px; }
-.mm-xy span { font-family: var(--font-mono); font-size: 11px; color: var(--print); }
-.mm-xy b { font-weight: 500; }
-.manual-text { display: grid; gap: 12px; align-content: start; max-width: 62ch; }
-dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
-dt { font-family: var(--font-ui); font-stretch: 125%; font-weight: 700; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding-top: 3px; }
-dd { margin: 0; color: var(--print-dim); }
-.keys { margin: 0; font-size: 14px; color: var(--print-dim); line-height: 2; }
-kbd {
-  font-family: var(--font-mono); font-size: 11px; color: var(--print);
-  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; background: var(--panel-2);
-}
 .foot { font-size: 12px; color: var(--print-dim); text-align: center; }
 
 /* ---------------- Responsive ---------------- */
 @media (max-width: 900px) {
   .pedal-knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .mode-wrap { grid-column: 1 / -1; justify-self: center; }
-  .panels, .manual-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
   .pedal-mid { grid-template-columns: minmax(0, 1fr) auto; }
@@ -549,11 +540,8 @@ kbd {
   .nameplate { grid-column: 1 / -1; grid-row: 1; padding-bottom: 0; }
   #fs-bypass { justify-self: center; }
   #fs-sustain { justify-self: center; }
-  .preset-grid, .user-presets { grid-template-columns: minmax(0, 1fr); }
   .seg { width: 100%; }
   .seg button { flex: 1; padding-inline: 6px; }
-  dl { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
-  dd { margin-bottom: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

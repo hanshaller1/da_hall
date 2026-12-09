@@ -1,11 +1,12 @@
 {
   "name": "da-hall",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "DA HALL – Stereo-Ambient-Reverb als Web-App (Web Audio / AudioWorklet)",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
+    "build:plugin": "node scripts/build-plugin.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "engines": {

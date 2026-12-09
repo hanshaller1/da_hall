@@ -22,9 +22,10 @@ function attachValueInput(target, ctl, { axis = 'y', pixels = 220 } = {}) {
     target.setPointerCapture(e.pointerId);
     dragging = true;
     startPos = axis === 'y' ? e.clientY : e.clientX;
+    ctl.onStart?.();
+    ctl.onRailClick?.(e);
     startVal = ctl.value;
     target.classList.add('is-active');
-    ctl.onStart?.();
   });
   target.addEventListener('pointermove', (e) => {
     if (!dragging) return;
@@ -42,6 +43,7 @@ function attachValueInput(target, ctl, { axis = 'y', pixels = 220 } = {}) {
   };
   target.addEventListener('pointerup', end);
   target.addEventListener('pointercancel', end);
+  target.addEventListener('lostpointercapture', end);
   target.addEventListener('wheel', (e) => {
     e.preventDefault();
     const step = e.shiftKey ? 0.002 : 0.012;
@@ -161,14 +163,13 @@ export class Fader {
     this.sub.textContent = opts.sub || '';
     this.fader = fader;
     this.wrap = wrap;
-    // Klick auf die Schiene setzt den Wert direkt (vor dem Drag-Handler registriert,
-    // damit das anschließende Ziehen vom neuen Wert aus startet)
-    fader.addEventListener('pointerdown', (e) => {
+    // Ziehen startet am neuen Wert, wenn der Zeiger auf die Schiene trifft.
+    this.onRailClick = (e) => {
       if (e.button !== 0 || e.target === this.cap) return;
       const r = fader.getBoundingClientRect();
       const v = 1 - (e.clientY - r.top - 14) / (r.height - 28);
       this.set(v, true);
-    });
+    };
     attachValueInput(fader, this, { pixels: 140 });
     this.render();
   }
@@ -234,15 +235,21 @@ export class ModeSelector {
       drag = true;
       startY = e.clientY;
       startV = this.value;
+      this.onStart?.();
     });
     knob.addEventListener('pointermove', (e) => {
       if (!drag) return;
       const steps = Math.round((startY - e.clientY) / 28);
       this.set(startV + steps, true);
     });
-    const end = () => { drag = false; };
+    const end = () => {
+      if (!drag) return;
+      drag = false;
+      this.onEnd?.();
+    };
     knob.addEventListener('pointerup', end);
     knob.addEventListener('pointercancel', end);
+    knob.addEventListener('lostpointercapture', end);
     knob.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.set(this.value + (e.deltaY < 0 ? 1 : -1), true);
@@ -339,12 +346,14 @@ export class Footswitch {
       btn.classList.add('is-down');
       downAt = performance.now();
       toggledOnDown = !this.on;
+      this.onStart?.();
       this.set(!this.on, true);
     });
     const up = () => {
       if (!btn.classList.contains('is-down')) return;
       btn.classList.remove('is-down');
       if (momentary && toggledOnDown && performance.now() - downAt > 450) this.set(false, true);
+      this.onEnd?.();
     };
     btn.addEventListener('pointerup', up);
     btn.addEventListener('pointerleave', up);

@@ -1,7 +1,7 @@
 # DA HALL – Stereo Ambient Reverb
 
 Ein hochwertiges Ambient-Reverb als Web-App, inspiriert von Multi-Mode-Ambient-Pedalen wie dem Walrus Audio Slöer.
-Alles läuft lokal im Browser (Web Audio API, AudioWorklet). Es gibt keine Abhängigkeiten, keinen Build-Schritt und keinen Upload.
+Alles läuft lokal im Browser (Web Audio API, AudioWorklet). Die Webapp läuft ohne Abhängigkeiten, Build-Schritt oder Upload.
 
 > DA HALL ist ein eigenständiges Projekt und steht in keiner Verbindung zu Walrus Audio.
 
@@ -15,6 +15,17 @@ Alternativ funktioniert jeder statische Webserver, z. B. `python3 -m http.server
 Ein direktes Öffnen per `file://` funktioniert nicht, weil Browser AudioWorklets nur über `http(s)` oder `localhost` laden.
 
 Unterstützt werden aktuelle Versionen von Chrome, Edge, Firefox und Safari.
+
+## Als Plugin in PHASE
+
+`npm run build:plugin` erzeugt die eigenständige Datei `phasefx/da-hall.phasefx.js`. Die eingecheckte Datei lässt sich in PHASE unter **Studio-Einstellungen → Effekt-Plugins** direkt aus dem Ordner `phasefx` laden.
+
+- In **Track FX → Reverb** den Modus **Plugin: DA HALL** wählen und **BASE ON** einschalten. Das Panel zeigt **Mode, Decay, Filter, Depth und Mix**. **Öffnen** zeigt das Pedal.
+- In **Master FX → Send 1 oder 2** den Effekt **DA HALL** wählen. Der Send spielt nur Hall und sein Pegel richtet sich nach **Return**. Mix ist im Fenster auf 100 % gesperrt.
+
+Die zehn Werkspresets stehen oben im Dialog. Die fünf Modi, X/Y, Stretch, Width und Sustain sind wie am Pedal bedienbar. Unter **Erweiterte Parameter** liegen die Regler für Raum, Klang, Dynamik und Ausgang. PHASE steuert den Bypass und speichert die Effektparameter einschließlich P-Locks und Modulation. X/Y bleiben kontinuierliche Pedalpositionen, deren Bedeutung sich mit dem Modus ändert.
+
+Die Webapp und PHASE verwenden denselben Hallkern in `js/audio/reverb-processor.js`. Quellen, Geräte, Eingangspegel, die Benutzer-Preset-Verwaltung und die Aufnahme gehören zur Webapp. PHASE übernimmt die Ausgangsbegrenzung und WAV-Ausgabe. Für den Export meldet DA HALL bis zu 72 Sekunden Ausklang je Instanz.
 
 ## Online über GitHub Pages
 
@@ -96,7 +107,7 @@ Grenzen:
 
 ### Presets
 
-Zehn Werkspresets. Eigene Presets werden im Browser gespeichert (localStorage) und lassen sich als JSON exportieren und importieren.
+Die Kopfzeile enthält ein Dropdown mit zehn Werkspresets und den eigenen Presets. Unter **Verwalten** lassen sich eigene Presets speichern, löschen, exportieren und importieren. Sie liegen im Browser-Speicher.
 „Link kopieren“ speichert alle Einstellungen in der URL (`#p…`).
 
 ### Tastatur

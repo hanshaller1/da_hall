@@ -1,0 +1,39 @@
+#unhosted { margin: 18px; }
+.hosted.page { padding: 14px; gap: 12px; }
+.hosted main { gap: 12px; }
+.hosted .pedal { padding: 26px; gap: 18px; }
+.hosted .display { height: 172px; min-height: 0; }
+.hosted .topbar { gap: 6px 12px; align-items: center; }
+.hosted .slot-label { justify-self: center; align-self: center; text-align: center; }
+.hosted .knob-wrap.inactive { opacity: .43; }
+.hosted .knob[aria-disabled='true'] { pointer-events: none; }
+.hosted .backpanel { display: block; padding: 10px 14px; }
+.hosted .backpanel summary { cursor: pointer; font-size: 13px; font-weight: 700; }
+.hosted .backpanel summary::marker { color: var(--led); }
+.hosted .backpanel .adv-groups { margin-top: 12px; }
+.hosted .backpanel .adv-switches { margin-top: 10px; }
+.hosted .backpanel:not([open]) .adv-groups,
+.hosted .backpanel:not([open]) .adv-switches { display: none; }
+
+@media (min-width: 760px) {
+  .hosted .pedal-knobs { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(140px, 1.4fr); }
+  .hosted .mode-wrap { grid-column: auto; }
+}
+@media (max-height: 700px) and (min-width: 760px) {
+  .hosted.page { padding-block: 9px; gap: 10px; }
+  .hosted main { gap: 10px; }
+  .hosted .pedal { padding-block: 16px; gap: 12px; }
+  .hosted .knob-lg { --ks: 74px; }
+  .hosted .mode-wrap { height: 150px; }
+  .hosted .mode-knob { --ks: 66px; }
+  .hosted .mode-label { transform: translate(calc(-50% + var(--lx) * .96), calc(-50% + var(--ly) * .96)); }
+  .hosted .display-bezel { min-height: 153px; }
+  .hosted .display { height: 139px; }
+  .hosted .fader { height: 113px; }
+  .hosted .footswitch { width: 58px; height: 58px; }
+  .hosted .foot-wrap { gap: 8px; }
+}
+@media (max-width: 759px) {
+  .hosted.page { padding: 10px; }
+  .hosted .pedal { padding: 18px; }
+}

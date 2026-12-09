@@ -15,7 +15,7 @@ const ui = { knobs: {}, faders: {} };
 let srcKind = 'demo';
 let demoId = 'arp';
 let playing = false;
-let presetName = '';
+let activePreset;
 
 // ---------------- Pedal-Oberfläche ----------------
 const display = new Display($('display'));
@@ -100,7 +100,7 @@ function onParam(id, v) {
     modeSel.set(v);
     applyModeLabels();
   }
-  presetName = '';
+  activePreset = undefined;
   updatePresetLabel();
   push();
   showParam(id);
@@ -163,7 +163,7 @@ let userPresets = loadUserPresets();
 
 function applyPreset(p) {
   state = Object.assign(defaultState(), structuredClone(p.state));
-  presetName = p.name;
+  activePreset = p;
   syncUI();
   push();
   updatePresetLabel();
@@ -171,52 +171,66 @@ function applyPreset(p) {
   scheduleHash();
 }
 
+const presetSelect = $('preset-select');
+const presetDialog = $('preset-dialog');
+const presetNote = (text) => { $('preset-note').textContent = text; };
+
+$('preset-manage').addEventListener('click', () => {
+  presetNote('');
+  presetDialog.showModal();
+});
+
 function updatePresetLabel() {
-  $('preset-current').textContent = presetName ? `Aktiv: ${presetName}` : 'Eigene Einstellung';
-  document.querySelectorAll('.preset-btn').forEach((b) => b.classList.toggle('is-on', b.dataset.name === presetName));
+  const factoryIndex = FACTORY_PRESETS.indexOf(activePreset);
+  const userIndex = userPresets.indexOf(activePreset);
+  presetSelect.value = factoryIndex >= 0 ? 'factory:' + factoryIndex : userIndex >= 0 ? 'user:' + userIndex : '';
 }
 
+presetSelect.addEventListener('change', () => {
+  const [bank, index] = presetSelect.value.split(':');
+  const preset = (bank === 'factory' ? FACTORY_PRESETS : userPresets)[Number(index)];
+  if (preset) applyPreset(preset);
+});
+
 function renderPresets() {
-  const fac = $('factory-presets');
-  fac.innerHTML = '';
-  FACTORY_PRESETS.forEach((p) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'preset-btn';
-    b.dataset.name = p.name;
-    b.innerHTML = `<span class="pb-mode">${MODES[p.state.mode].name}</span><span class="pb-name"></span>`;
-    b.querySelector('.pb-name').textContent = p.name;
-    b.title = p.desc;
-    b.addEventListener('click', () => applyPreset(p));
-    fac.appendChild(b);
-  });
-  const us = $('user-presets');
-  us.innerHTML = '';
-  if (!userPresets.length) {
-    us.innerHTML = '<p class="note">Eigene Presets erscheinen hier. Sie werden nur in diesem Browser gespeichert.</p>';
+  const custom = new Option('Eigene Einstellung', '');
+  custom.disabled = true;
+  presetSelect.replaceChildren(custom);
+
+  for (const [prefix, label, presets] of [
+    ['factory', 'Werkspresets', FACTORY_PRESETS], ['user', 'Eigene Presets', userPresets],
+  ]) {
+    if (!presets.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    presets.forEach((preset, index) => {
+      const option = new Option(preset.name, prefix + ':' + index);
+      if (preset.desc) option.title = preset.desc;
+      group.append(option);
+    });
+    presetSelect.append(group);
   }
-  userPresets.forEach((p, i) => {
+
+  const own = $('user-presets');
+  own.replaceChildren();
+  userPresets.forEach((preset, index) => {
     const row = document.createElement('div');
     row.className = 'user-row';
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'preset-btn';
-    b.dataset.name = p.name;
-    b.innerHTML = `<span class="pb-mode">${MODES[p.state.mode ?? 2].name}</span><span class="pb-name"></span>`;
-    b.querySelector('.pb-name').textContent = p.name;
-    b.addEventListener('click', () => applyPreset(p));
+    const name = document.createElement('span');
+    name.textContent = preset.name;
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'icon-btn';
-    del.setAttribute('aria-label', `Preset ${p.name} löschen`);
+    del.setAttribute('aria-label', 'Preset ' + preset.name + ' löschen');
     del.textContent = '×';
     del.addEventListener('click', () => {
-      userPresets.splice(i, 1);
-      saveUserPresets(userPresets);
+      userPresets.splice(index, 1);
+      const saved = saveUserPresets(userPresets);
       renderPresets();
+      presetNote(saved ? preset.name + ' gelöscht.' : 'Das Löschen konnte im Browser nicht gespeichert werden.');
     });
-    row.append(b, del);
-    us.appendChild(row);
+    row.append(name, del);
+    own.append(row);
   });
   updatePresetLabel();
 }
@@ -233,16 +247,16 @@ $('preset-form').addEventListener('submit', (e) => {
   if (existing >= 0) userPresets[existing] = entry;
   else userPresets.push(entry);
   const ok = saveUserPresets(userPresets);
-  presetName = name;
+  activePreset = entry;
   $('preset-name').value = '';
   renderPresets();
   display.showValue('GESPEICHERT', name.toUpperCase());
-  if (!ok) setNote('Speichern im Browser nicht möglich (privates Fenster?). Nutze „Presets exportieren“.');
+  presetNote(ok ? name + ' gespeichert.' : 'Speichern im Browser nicht möglich. Nutze „Presets exportieren“.');
 });
 
 $('export-presets').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify({ app: 'da-hall', version: 1, presets: userPresets.length ? userPresets : [{ name: 'Aktuell', state }] }, null, 2)], { type: 'application/json' });
-  offerDownload(blob, 'da-hall-presets.json');
+  offerDownload(blob, 'da-hall-presets.json', $('preset-download'), presetNote);
 });
 
 $('import-presets').addEventListener('change', async (e) => {
@@ -259,16 +273,16 @@ $('import-presets').addEventListener('change', async (e) => {
     }
     saveUserPresets(userPresets);
     renderPresets();
-    setNote(`${list.length} Preset(s) importiert.`);
+    presetNote(`${list.length} Preset(s) importiert.`);
   } catch {
-    setNote('Die Datei ist keine gültige DA-HALL-Preset-Datei (JSON).');
+    presetNote('Die Datei ist keine gültige DA-HALL-Preset-Datei (JSON).');
   }
   e.target.value = '';
 });
 
 $('reset-btn').addEventListener('click', () => {
   state = defaultState();
-  presetName = '';
+  activePreset = undefined;
   syncUI();
   push();
   updatePresetLabel();
@@ -283,13 +297,13 @@ $('share-btn').addEventListener('click', async () => {
   field.value = url;
   try {
     await navigator.clipboard.writeText(url);
-    setNote('Link mit allen Einstellungen kopiert.');
+    presetNote('Link mit allen Einstellungen kopiert.');
     field.hidden = true;
   } catch {
     field.hidden = false;
     field.focus();
     field.select();
-    setNote('Link markiert: mit Strg/Cmd + C kopieren.');
+    presetNote('Link markiert: mit Strg/Cmd + C kopieren.');
   }
 });
 
@@ -633,16 +647,13 @@ $('export-btn').addEventListener('click', async () => {
   btn.disabled = false;
 });
 
-let lastUrl = null;
-function offerDownload(blob, name) {
-  if (lastUrl) URL.revokeObjectURL(lastUrl);
-  lastUrl = URL.createObjectURL(blob);
-  const a = $('download-link');
-  a.href = lastUrl;
+function offerDownload(blob, name, a = $('download-link'), note = setNote) {
+  if (a.href.startsWith('blob:')) URL.revokeObjectURL(a.href);
+  a.href = URL.createObjectURL(blob);
   a.download = name;
   a.textContent = `${name} herunterladen (${(blob.size / 1048576).toFixed(1)} MB)`;
   a.hidden = false;
-  setNote('Datei bereit.');
+  note('Datei bereit.');
 }
 
 function setNote(t) {
@@ -655,7 +666,7 @@ function setStatus(t) {
 // ---------------- Tastatur ----------------
 let sDownAt = 0;
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (presetDialog.open || e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   // Leertaste nur, wenn kein Button fokussiert ist (der würde sonst ausgelöst); B funktioniert immer
   if ((e.code === 'Space' && !e.target.closest('button')) || e.key === 'b' || e.key === 'B') {
     e.preventDefault();
@@ -674,32 +685,16 @@ document.addEventListener('keyup', (e) => {
   if ((e.key === 's' || e.key === 'S') && live.sustain && performance.now() - sDownAt > 450) setSustain(false);
 });
 
-// ---------------- Anleitung ----------------
-function renderManual() {
-  const host = $('manual-modes');
-  MODES.forEach((m, i) => {
-    const d = document.createElement('div');
-    d.className = 'mm';
-    d.innerHTML = `<div class="mm-head"><kbd>${i + 1}</kbd><span class="mm-name"></span></div><p class="mm-desc"></p><p class="mm-xy"><span>X</span> <b class="x"></b> · <span>Y</span> <b class="y"></b></p>`;
-    d.querySelector('.mm-name').textContent = m.name;
-    d.querySelector('.mm-desc').textContent = m.desc;
-    d.querySelector('.x').textContent = m.x.long;
-    d.querySelector('.y').textContent = m.y.long;
-    host.appendChild(d);
-  });
-}
-
 // ---------------- Start ----------------
 const fromHash = decodeState(location.hash.slice(1));
 if (fromHash) {
   state = fromHash;
 } else {
   state = structuredClone(FACTORY_PRESETS[0].state);
-  presetName = FACTORY_PRESETS[0].name;
+  activePreset = FACTORY_PRESETS[0];
 }
 renderDemos();
 renderPresets();
-renderManual();
 syncUI();
 push();
 updateTransport();

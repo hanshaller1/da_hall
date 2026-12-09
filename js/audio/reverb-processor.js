@@ -143,12 +143,12 @@ function svfCoefs(out, fc, q, fs) {
   out[3] = k;
 }
 
-class DaHallProcessor extends AudioWorkletProcessor {
-  constructor(options) {
-    super();
-    const fs = sampleRate;
+class DaHallCore {
+  constructor(fs, { params, limitOutput = true, notify } = {}) {
     this.fs = fs;
-    this.p = Object.assign({}, DEFAULTS, (options && options.processorOptions && options.processorOptions.params) || {});
+    this.p = Object.assign({}, DEFAULTS, params);
+    this.limitOutput = limitOutput;
+    this.notify = notify;
 
     // ---- FDN ----
     this.base = new Float64Array(N);
@@ -273,8 +273,6 @@ class DaHallProcessor extends AudioWorkletProcessor {
     this.meterCount = 0;
     this.meterEvery = Math.round(fs / 30);
     this.pk = new Float64Array(4);
-
-    this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
   onMessage(msg) {
@@ -456,11 +454,11 @@ class DaHallProcessor extends AudioWorkletProcessor {
     this.satAmt = Math.min(1, p.lofi * 3);
   }
 
-  process(inputs, outputs) {
+  process(inputs, outputs, start = 0, end = outputs[0]?.[0]?.length) {
     const out = outputs[0];
     if (!out || !out[0]) return true;
     const oL = out[0], oR = out[1] || out[0];
-    const n = oL.length;
+    const n = end;
     const inp = inputs[0];
     const has = inp && inp.length > 0;
     const iL = has ? inp[0] : null;
@@ -486,7 +484,7 @@ class DaHallProcessor extends AudioWorkletProcessor {
     const outScale = 0.34;
     let anti = 1e-20;
 
-    for (let off = 0; off < n; off += CHUNK) {
+    for (let off = start; off < n; off += CHUNK) {
       const end = Math.min(n, off + CHUNK);
       const len = end - off;
       this.updateChunk(len);
@@ -742,8 +740,8 @@ class DaHallProcessor extends AudioWorkletProcessor {
         let yl = (dryL * dg + wetL * wg) * og;
         let yr = (dryR * dg + wetR * wg) * og;
         // weicher Sicherheits-Limiter ab -2 dBFS
-        if (yl > 0.8 || yl < -0.8) yl = (yl > 0 ? 1 : -1) * (0.8 + 0.2 * Math.tanh((Math.abs(yl) - 0.8) / 0.2));
-        if (yr > 0.8 || yr < -0.8) yr = (yr > 0 ? 1 : -1) * (0.8 + 0.2 * Math.tanh((Math.abs(yr) - 0.8) / 0.2));
+        if (this.limitOutput && (yl > 0.8 || yl < -0.8)) yl = (yl > 0 ? 1 : -1) * (0.8 + 0.2 * Math.tanh((Math.abs(yl) - 0.8) / 0.2));
+        if (this.limitOutput && (yr > 0.8 || yr < -0.8)) yr = (yr > 0 ? 1 : -1) * (0.8 + 0.2 * Math.tanh((Math.abs(yr) - 0.8) / 0.2));
         oL[i] = yl;
         if (oR !== oL) oR[i] = yr;
         const ayl = yl < 0 ? -yl : yl, ayr = yr < 0 ? -yr : yr;
@@ -761,14 +759,14 @@ class DaHallProcessor extends AudioWorkletProcessor {
     // NaN-Schutz
     if (!Number.isFinite(oL[n - 1]) || !Number.isFinite(oR[n - 1])) {
       this.clearAll();
-      oL.fill(0);
-      oR.fill(0);
+      oL.fill(0, start, n);
+      oR.fill(0, start, n);
     }
 
-    this.meterCount += n;
+    this.meterCount += n - start;
     if (this.meterCount >= this.meterEvery) {
       this.meterCount = 0;
-      this.port.postMessage({
+      this.notify?.({
         type: 'meter',
         inL: this.pk[0], inR: this.pk[1], outL: this.pk[2], outR: this.pk[3],
         tank: Math.sqrt(this.tankMs), onset: this.onsetFlag, freeze: sv[S_FZ], duck: this.duckG,
@@ -778,6 +776,21 @@ class DaHallProcessor extends AudioWorkletProcessor {
       this.onsetFlag = false;
     }
     return true;
+  }
+}
+
+// Standalone worklet adapter
+class DaHallProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    this.core = new DaHallCore(sampleRate, {
+      params: options?.processorOptions?.params,
+      notify: message => this.port.postMessage(message),
+    });
+    this.port.onmessage = event => this.core.onMessage(event.data);
+  }
+  process(inputs, outputs) {
+    return this.core.process(inputs, outputs);
   }
 }
 

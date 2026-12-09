@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DA HALL – PHASE</title>
+  <style>/* INLINE_STYLES */</style>
+</head>
+<body>
+  <p id="unhosted">DA HALL in PHASE laden und im Effekt-Slot „Öffnen“ wählen.</p>
+  <div class="page hosted" hidden>
+    <header class="topbar">
+      <div class="brandline">
+        <span class="wordmark">DA HALL</span>
+        <span class="tagline">Stereo Ambient Reverb</span>
+      </div>
+      <div class="top-tools">
+        <div class="engine-status" id="placement"></div>
+        <div class="preset-bar">
+          <select id="preset" aria-label="Werkspreset laden"><option value="">Werkspreset laden …</option></select>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="pedal" id="pedal" aria-label="Reverb-Pedal">
+        <div class="screw s1"></div><div class="screw s2"></div><div class="screw s3"></div><div class="screw s4"></div>
+        <div class="pedal-knobs" id="main-knobs"></div>
+        <div class="pedal-mid">
+          <div class="display-bezel">
+            <canvas id="display" class="display" aria-label="Anzeige: Modus, Werte, Spektrum und Pegel" role="img"></canvas>
+          </div>
+          <div class="pedal-faders" id="faders"></div>
+          <div class="pedal-width" id="width-switch"></div>
+        </div>
+        <div class="pedal-bottom">
+          <span class="engine-status slot-label">Bypass im PHASE-Slot</span>
+          <div class="nameplate" aria-hidden="true">
+            <span class="np-name">da hall</span>
+            <span class="np-sub">ambient reverb · 16-line fdn</span>
+          </div>
+          <div id="fs-sustain"></div>
+        </div>
+      </section>
+
+      <details class="backpanel">
+        <summary>Erweiterte Parameter</summary>
+        <div class="adv-groups">
+          <div class="adv-group"><h3>Raum</h3><div class="adv-knobs" id="g-room"></div></div>
+          <div class="adv-group"><h3>Klang</h3><div class="adv-knobs" id="g-tone"></div></div>
+          <div class="adv-group"><h3>Dynamik</h3><div class="adv-knobs" id="g-dyn"></div></div>
+          <div class="adv-group"><h3>Pegel</h3><div class="adv-knobs" id="g-level"></div></div>
+        </div>
+        <div class="adv-switches">
+          <button type="button" class="btn btn-small" id="clear-btn" disabled>Hall leeren</button>
+        </div>
+      </details>
+    </main>
+  </div>
+  <script>/* INLINE_SCRIPT */</script>
+</body>
+</html>
