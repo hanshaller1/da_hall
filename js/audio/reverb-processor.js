@@ -29,6 +29,7 @@ const DIFF_MS_R = [3.53, 2.17, 7.93, 6.71];
 const BLOOM_MS_L = [61.3, 97.1];
 const BLOOM_MS_R = [67.9, 89.3];
 const WETMOD_BASE_SEC = 0.009;
+const WIDTH_AMOUNTS = [0.22, 0.62, 1.0];
 
 // Indizes der pro Sample geglätteten Größen
 const S_IN = 0, S_OUT = 1, S_DRY = 2, S_WET = 3, S_SEND = 4, S_BP = 5, S_FZ = 6,
@@ -126,6 +127,10 @@ class Shifter {
     const a = this.d.tapH(1 + p * this.win);
     const b = this.d.tapH(1 + p2 * this.win);
     return a * Math.sin(Math.PI * p) + b * Math.sin(Math.PI * p2);
+  }
+  advance(samples, ratio) {
+    const p = this.phase + samples * (1 - ratio) / this.win;
+    this.phase = p - Math.floor(p);
   }
   clear() {
     this.d.clear();
@@ -234,6 +239,8 @@ class DaHallCore {
     this.vibPh = 0;
     this.wowPh = 0;
     this.flutPh = 0;
+    this.stereoDelays = [...this.look, ...this.latch, ...this.pre, ...this.str, ...this.rain, ...this.wetMod];
+    this.allpassBanks = [...this.bloom, ...this.diff, this.rainAp];
 
     // ---- Filter ----
     this.lpC = new Float64Array(4);
@@ -273,15 +280,29 @@ class DaHallCore {
     this.meterCount = 0;
     this.meterEvery = Math.round(fs / 30);
     this.pk = new Float64Array(4);
+    this.wetPeak = 0;
+    this.meterMessage = {
+      type: 'meter', inL: 0, inR: 0, outL: 0, outR: 0, tank: 0,
+      onset: false, freeze: 0, duck: 1, swell: 1, latch: false,
+    };
   }
 
   onMessage(msg) {
     if (!msg) return;
     if (msg.type === 'params') {
-      Object.assign(this.p, msg.params);
-      this.computeTargets();
+      this.setParams(msg.params);
     } else if (msg.type === 'clear') {
       this.clearAll();
+    }
+  }
+
+  setParams(params, initial = false) {
+    Object.assign(this.p, params);
+    this.computeTargets();
+    if (initial) {
+      this.sv.set(this.tv);
+      this.logT = Math.log(this.p.decay);
+      this.size = this.p.size;
     }
   }
 
@@ -319,7 +340,7 @@ class DaHallCore {
     this.onThr = Math.pow(10, (-30 - 30 * s) / 20);
     this.onRatio = 3.0 - 1.6 * s;
     this.inputMode = p.inputMode | 0;
-    this.widthAmt = [0.22, 0.62, 1.0][Math.min(2, Math.max(0, p.width | 0))];
+    this.widthAmt = WIDTH_AMOUNTS[Math.min(2, Math.max(0, p.width | 0))];
     this.diffG = 0.72 * Math.min(1, Math.max(0, p.diffusion));
     this.mode = m;
     if (!bp) this.cleared = false;
@@ -330,9 +351,8 @@ class DaHallCore {
     this.lp.fill(0);
     this.dcx.fill(0);
     this.dcy.fill(0);
-    for (const d of [...this.look, ...this.latch, ...this.pre, ...this.str, ...this.rain, ...this.wetMod]) d.clear();
-    for (const ch of [...this.bloom, ...this.diff]) for (const a of ch) a.clear();
-    for (const a of this.rainAp) a.clear();
+    for (const d of this.stereoDelays) d.clear();
+    for (const bank of this.allpassBanks) for (const a of bank) a.clear();
     this.oct.clear();
     this.shim.clear();
     this.svf.fill(0);
@@ -454,7 +474,51 @@ class DaHallCore {
     this.satAmt = Math.min(1, p.lofi * 3);
   }
 
-  process(inputs, outputs, start = 0, end = outputs[0]?.[0]?.length) {
+  advanceSilence(samples) {
+    const sv = this.sv, tv = this.tv;
+    // Keep the modulation endpoints current for the first audible chunk.
+    sv.set(tv);
+    this.updateChunk(samples);
+    const turn = 2 * Math.PI;
+    if (sv[S_VIB] > 0.01 || sv[S_WOW] > 0.01) {
+      this.vibPh = (this.vibPh + samples * this.vibW) % turn;
+      this.wowPh = (this.wowPh + samples * this.wowW) % turn;
+      this.flutPh = (this.flutPh + samples * this.flutW) % turn;
+    }
+    if (sv[S_OCT] > 0) this.oct.advance(samples, this.octRatio);
+    if (sv[S_SHIM] > 0) this.shim.advance(samples, this.shimRatio);
+    this.holdoff = Math.max(0, this.holdoff - samples);
+    this.swellPos = Math.min(1, this.swellPos + samples * this.swellInc);
+    this.envF = this.envS = this.duckEnv = this.tankMs = 0;
+    this.duckG = 1;
+    this.pk.fill(0);
+    this.onsetFlag = false;
+    this.reportMeter(samples);
+  }
+
+  reportMeter(samples) {
+    this.meterCount += samples;
+    if (this.meterCount < this.meterEvery) return;
+    this.meterCount = 0;
+    if (this.notify) {
+      const meter = this.meterMessage;
+      meter.inL = this.pk[0];
+      meter.inR = this.pk[1];
+      meter.outL = this.pk[2];
+      meter.outR = this.pk[3];
+      meter.tank = Math.sqrt(this.tankMs);
+      meter.onset = this.onsetFlag;
+      meter.freeze = this.sv[S_FZ];
+      meter.duck = this.duckG;
+      meter.swell = this.swellPos < 1 ? this.swellPos : 1;
+      meter.latch = this.latchTimer > 0;
+      this.notify(meter);
+    }
+    this.pk.fill(0);
+    this.onsetFlag = false;
+  }
+
+  process(inputs, outputs, start = 0, end = outputs[0]?.[0]?.length, trackTail = false) {
     const out = outputs[0];
     if (!out || !out[0]) return true;
     const oL = out[0], oR = out[1] || out[0];
@@ -728,6 +792,7 @@ class DaHallCore {
           }
 
           // ---- Ducking & Width ----
+          if (trackTail) this.wetPeak = Math.max(this.wetPeak, Math.abs(wetL), Math.abs(wetR));
           wetL *= duckG;
           wetR *= duckG;
           const mid = 0.5 * (wetL + wetR), side = 0.5 * (wetL - wetR) * width;
@@ -763,18 +828,7 @@ class DaHallCore {
       oR.fill(0, start, n);
     }
 
-    this.meterCount += n - start;
-    if (this.meterCount >= this.meterEvery) {
-      this.meterCount = 0;
-      this.notify?.({
-        type: 'meter',
-        inL: this.pk[0], inR: this.pk[1], outL: this.pk[2], outR: this.pk[3],
-        tank: Math.sqrt(this.tankMs), onset: this.onsetFlag, freeze: sv[S_FZ], duck: this.duckG,
-        swell: this.swellPos < 1 ? this.swellPos : 1, latch: this.latchTimer > 0,
-      });
-      this.pk.fill(0);
-      this.onsetFlag = false;
-    }
+    this.reportMeter(n - start);
     return true;
   }
 }

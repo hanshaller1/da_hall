@@ -9,7 +9,8 @@ const fmtPct = (v) => `${Math.round(v * 100)} %`;
 const fmtDb = (db) => `${db > 0 ? '+' : db < 0 ? '−' : ''}${Math.abs(db).toFixed(1)} dB`;
 const fmtSemis = (st) => `${st > 0 ? '+' : '−'}${Math.abs(st)} HT`;
 
-const stepPick = (arr) => (v) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))];
+const pickStep = (arr, v) => arr[Math.min(arr.length - 1, Math.floor(v * arr.length))];
+const stepPick = (arr) => (v) => pickStep(arr, v);
 
 export const DARK_INTERVALS = [-5, -7, -12, -24];
 export const LIGHT_INTERVALS = [5, 7, 12, 19, 24];
@@ -115,11 +116,11 @@ export function defaultState() {
   return s;
 }
 
+const engineKeys = Object.keys(PARAMS).filter(k => k !== 'x' && k !== 'y');
+
 /** Normalisierter UI-Zustand → reale DSP-Parameter. */
-export function toEngine(state, live = {}) {
-  const P = PARAMS;
-  const e = {};
-  for (const k of Object.keys(P)) if (k !== 'x' && k !== 'y') e[k] = P[k].map(state[k]);
+export function toEngine(state, live = {}, e = {}) {
+  for (const k of engineKeys) e[k] = PARAMS[k].map(state[k]);
   e.mode = state.mode;
   e.width = state.width;
   e.inputMode = state.inputMode;
@@ -131,7 +132,7 @@ export function toEngine(state, live = {}) {
   const x = state.x, y = state.y;
   // alle modusabhängigen Werte werden immer gesendet; die DSP nutzt nur die des aktiven Modus
   e.octLevel = x;
-  e.octSemis = stepPick(DARK_INTERVALS)(y);
+  e.octSemis = pickStep(DARK_INTERVALS, y);
   e.swellTime = expMap(0.05, 4)(x);
   e.drySwell = y;
   e.vibDepth = x;
@@ -139,7 +140,7 @@ export function toEngine(state, live = {}) {
   e.rainTime = expMap(RAIN_TIME.min, RAIN_TIME.max)(x);
   e.rainFb = y * 0.92;
   e.shimmer = x;
-  e.shimSemis = stepPick(LIGHT_INTERVALS)(y);
+  e.shimSemis = pickStep(LIGHT_INTERVALS, y);
   return e;
 }
 
