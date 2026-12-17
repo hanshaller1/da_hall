@@ -1,6 +1,6 @@
 {
   "name": "da-hall",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "DA HALL – Stereo-Ambient-Reverb als Web-App (Web Audio / AudioWorklet)",
   "private": true,
   "type": "module",
